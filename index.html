@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KRA: Kinematic Residual Adaptation for VLA Policies</title>
+  <meta name="description" content="Kinematic Residual Adaptation (KRA) adapts pretrained vision-language-action policies to moving objects by fine-tuning on residual action chunks and restoring the forecast object displacement after sampling.">
+  <meta name="author" content="Aditya Parameshwaran, Nianyi Li, Yue Wang">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)">
+
+  <link rel="canonical" href="https://aparame.github.io/kra/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aparame.github.io/kra/">
+  <meta property="og:title" content="Adapting Vision-Language-Action Policies to Moving Objects with Kinematic Residuals">
+  <meta property="og:description" content="KRA fine-tunes VLAs on residual action chunks and restores the forecast object displacement after sampling.">
+  <meta property="og:image" content="https://aparame.github.io/kra/static/images/og_image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232a78d6'/%3E%3Cstop offset='1' stop-color='%236250d6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='32' y='43' font-family='Arial,sans-serif' font-size='30' font-weight='700' text-anchor='middle' fill='white'%3EK%3C/text%3E%3C/svg%3E">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css?v=12">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="top">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="Back to top"><span class="brand-mark">K</span>KRA</a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#video">Video</a>
+    </nav>
+    <a class="nav-cta" href="https://arxiv.org/abs/2611.41679" target="_blank" rel="noopener">arXiv</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ========================= HERO ========================= -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-inner">
+      <p class="pill">Kinematic Residual Adaptation</p>
+      <h1>Adapting Vision&#8209;Language&#8209;Action Policies to Moving Objects with Kinematic Residuals</h1>
+      <p class="authors"><span class="au">Aditya Parameshwaran</span> <span class="dot" aria-hidden="true">·</span> <span class="au">Nianyi Li</span> <span class="dot" aria-hidden="true">·</span> <span class="au">Yue Wang</span></p>
+      <p class="affils">Clemson University</p>
+
+      <div class="cta-row">
+        <a class="btn btn-dark" href="https://arxiv.org/pdf/2611.41679" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+          Paper
+        </a>
+        <a class="btn btn-accent" href="https://arxiv.org/abs/2611.41679" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>
+          arXiv
+        </a>
+        <a class="btn btn-dark" href="https://arxiv.org/html/2611.41679#A1" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          Supplementary
+        </a>
+        <a class="btn btn-dark" href="#video">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" class="fill"/></svg>
+          Video
+        </a>
+      </div>
+
+      <p class="tldr">KRA lets a VLA learn the <em>manipulation</em>, not the kinematics: it subtracts the forecast object displacement from training actions and adds it back at inference.</p>
+    </div>
+
+    <div class="wrap-wide">
+      <div class="playlist hero-reel" data-playlist>
+        <div class="media-frame">
+          <video muted playsinline preload="auto" poster="static/images/dom_cr_poster.jpg" aria-label="Simulated rollouts: velocity-conditioned baselines (top row) and the same backbones with KRA (bottom row)."></video>
+        </div>
+        <div class="reel-foot">
+          <p class="reel-cap"><b>Top:</b> velocity-conditioned baselines. <b>Bottom:</b> the same backbones + KRA.</p>
+          <div class="tabs" role="tablist" aria-label="Benchmark condition">
+            <button role="tab" data-src="dom_cr">Closed-loop reactivity<i class="bar"></i></button>
+            <button role="tab" data-src="dom_mp">Motion perception<i class="bar"></i></button>
+            <button role="tab" data-src="dom_mg">Motion generalization<i class="bar"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <ul class="stats" aria-label="Key results">
+        <li class="stat"><span class="stat-label">DOM success · DynamicVLA</span><span class="stat-value">30.8%</span><span class="stat-delta"><span class="up" aria-hidden="true">▲</span> +4.9 pp vs 25.9%</span></li>
+        <li class="stat"><span class="stat-label">DOM success · &pi;<sub>0.5</sub></span><span class="stat-value">19.1%</span><span class="stat-delta"><span class="up" aria-hidden="true">▲</span> 2.0&times; vs 9.4%</span></li>
+        <li class="stat"><span class="stat-label">Tracking coverage</span><span class="stat-value">56.5%</span><span class="stat-delta"><span class="up" aria-hidden="true">▲</span> 2.22&times; vs 25.5%</span></li>
+        <li class="stat"><span class="stat-label">Real-robot pick &amp; place</span><span class="stat-value">41.7%</span><span class="stat-delta"><span class="up" aria-hidden="true">▲</span> +9.2 pp vs 32.5%</span></li>
+      </ul>
+      <p class="stats-note">Baselines also receive object velocity as input. The real-robot gain is exploratory (<i>p</i> = 0.18).</p>
+
+      <details class="abstract">
+        <summary>Abstract</summary>
+        <p>Vision-language-action (VLA) policies are developed mostly in quasi-static scenes and degrade sharply once the target object moves. The action chunks that realize the same grasp differ for every object velocity, and standard fine-tuning leaves the policy to learn this dependence from limited motion diversity. We propose Kinematic Residual Adaptation (KRA), which removes the predictable part of this dependence from the learning problem. KRA integrates a planning-time constant-acceleration forecast into object displacement over the action horizon and subtracts it from the translational targets of each demonstrated chunk. It then fine-tunes a pretrained flow-based VLA on the residual chunks and restores the same displacement after sampling. Training and generation are linked by an exact, invertible change of action coordinates that keeps the backbone's flow-matching objective and sampler. During execution, bounded velocity innovation adds a displacement-error correction without re-querying the policy. With simulator-state velocity, KRA raises the average success of a velocity-conditioned DynamicVLA on a low-clutter variant of the Dynamic Object Manipulation benchmark from 25.9% to 30.8%, improves three other VLA backbones, and increases moving-target tracking coverage at training and held-out speeds.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ========================= METHOD ========================= -->
+  <section class="section" id="method">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow">Method</p>
+        <h2>How KRA works</h2>
+      </header>
+
+      <div class="stepper" data-playlist>
+        <div class="media-frame stepper-media">
+          <video muted playsinline preload="auto" poster="static/images/method_1_poster.jpg" aria-label="Method animation of the end effector and the moving object"></video>
+        </div>
+        <p class="stepper-cap" aria-live="polite"></p>
+        <ol class="stepper-list" role="tablist" aria-label="Method steps">
+          <li><button role="tab" data-src="method_1"><span class="n">1</span><span class="t"><b>The object keeps moving</b><span class="c">A chunk planned now must reach where the object will be later.</span></span><i class="bar"></i></button></li>
+          <li><button role="tab" data-src="method_2"><span class="n">2</span><span class="t"><b>Split reach from motion</b><span class="c">Each target = learned residual + forecast object displacement.</span></span><i class="bar"></i></button></li>
+          <li><button role="tab" data-src="method_3"><span class="n">3</span><span class="t"><b>Forecast the displacement</b><span class="c">Integrate a constant-acceleration velocity forecast per action (VPD).</span></span><i class="bar"></i></button></li>
+          <li><button role="tab" data-src="method_4"><span class="n">4</span><span class="t"><b>Train on the residual</b><span class="c">Subtract it from demonstrations; keep the usual flow-matching loss.</span></span><i class="bar"></i></button></li>
+          <li><button role="tab" data-src="method_5"><span class="n">5</span><span class="t"><b>Restore after sampling</b><span class="c">Add the same displacement back: exact, invertible, no extra network calls.</span></span><i class="bar"></i></button></li>
+          <li><button role="tab" data-src="method_6"><span class="n">6</span><span class="t"><b>Correct while executing</b><span class="c">Velocity innovation (VI) shifts the target by the forecast error, bounded, without re-planning.</span></span><i class="bar"></i></button></li>
+        </ol>
+      </div>
+
+      <figure class="figure zoomable">
+        <div class="figure-card pad"><img src="static/images/method.webp" width="1904" height="660" alt="KRA pipeline: residual fine-tuning, generation and restoration, and execution with innovation, sharing a constant-acceleration projection." loading="lazy"></div>
+        <figcaption>The full pipeline (Fig. 2 of the paper). Click to enlarge.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ========================= RESULTS ========================= -->
+  <section class="section section-soft" id="results">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow">Results</p>
+        <h2>Better across backbones, speeds and a real robot</h2>
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw sw-base"></i>Velocity-conditioned baseline</span>
+          <span><i class="sw sw-kra"></i>+ KRA</span>
+        </div>
+      </header>
+
+      <!-- ---------- REAL ROBOT ---------- -->
+      <article class="result" id="real">
+        <div class="result-head">
+          <h3>Real robot: catch it off the ramp</h3>
+          <p class="meta">ALOHA VX300 arm · velocity from EfficientTAM masks + depth</p>
+        </div>
+        <div class="card pairview" data-pairview>
+          <div class="pv-head">
+            <div class="tabs" role="tablist" aria-label="Object">
+              <button role="tab" data-obj="ball" data-base="failure" data-kra="success" data-cap="DynamicVLA misses the striped ball; KRA picks it up and places it.">Striped ball<i class="bar"></i></button>
+              <button role="tab" data-obj="marker" data-base="failure" data-kra="success" data-cap="DynamicVLA misses the marker; KRA picks it up and places it.">Marker<i class="bar"></i></button>
+              <button role="tab" data-obj="orange" data-base="success" data-kra="success" data-cap="Both policies place the orange in this trial.">Orange<i class="bar"></i></button>
+            </div>
+            <p class="pair-cap" aria-live="polite"></p>
+          </div>
+          <div class="pair">
+            <figure>
+              <div class="media-frame"><video data-side="base" muted playsinline preload="auto" poster="static/images/real_ball_dynamicvla_poster.jpg" aria-label="DynamicVLA real-robot rollout"></video><span class="badge" hidden></span></div>
+              <figcaption>DynamicVLA</figcaption>
+            </figure>
+            <figure>
+              <div class="media-frame"><video data-side="kra" muted playsinline preload="auto" poster="static/images/real_ball_kra_poster.jpg" aria-label="KRA plus DynamicVLA real-robot rollout"></video><span class="badge" hidden></span></div>
+              <figcaption class="kra-label">KRA + DynamicVLA</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="grid-2 mt">
+          <div class="card">
+            <h4>Completion by object and speed (%)</h4>
+            <div class="chart" id="chart-real" role="img" aria-label="Real-robot completion. Orange at 0.3 m/s 50 to 65, at 0.5 m/s 40 to 50; striped ball 35 to 40 and 25 to 35; marker 25 to 35 and 20 to 25."></div>
+          </div>
+          <div class="card big-number">
+            <span class="bn-label">All 240 trials, pooled</span>
+            <span class="bn-row"><span class="bn-base">39</span><span class="bn-arrow" aria-hidden="true">→</span><span class="bn-kra">50</span><span class="bn-of">/ 120 successes</span></span>
+            <span class="bn-sub">32.5% → 41.7%. KRA is ahead in every object and speed cell; <i>p</i> = 0.18, so treat it as an exploratory trend.</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- ---------- DOM ---------- -->
+      <article class="result" id="dom">
+        <div class="result-head">
+          <h3>Simulated manipulation, four backbones</h3>
+          <p class="meta">Low-clutter Dynamic Object Manipulation (DOM) · 9 conditions · 1,800 trials per model · rollouts at the top of the page</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h4>Average success (%)</h4>
+            <div class="chart" id="chart-dom-avg" role="img" aria-label="Average success on low-clutter DOM. DynamicVLA 25.89 to 30.78; pi 0.5 9.39 to 19.06; VLASH 4.89 to 7.11; SmolVLA 1.78 to 3.56."></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h4>Per condition (%)</h4>
+              <div class="seg" role="tablist" aria-label="Backbone" id="seg-backbone"></div>
+            </div>
+            <div class="chart" id="chart-dom-cond" role="img" aria-label="Per-condition success for the selected backbone, baseline versus KRA."></div>
+          </div>
+        </div>
+        <details class="table-details">
+          <summary>Full table</summary>
+          <div class="table-scroll">
+            <table class="tbl">
+              <thead>
+                <tr><th rowspan="2" class="l">Method</th><th colspan="3">Interaction</th><th colspan="3">Perception</th><th colspan="3">Generalization</th><th colspan="2">Average</th></tr>
+                <tr><th>CR</th><th>DA</th><th>LS</th><th>VU</th><th>SR</th><th>MP</th><th>VG</th><th>MG</th><th>DR</th><th>Success&nbsp;↑</th><th>Time&nbsp;(s)&nbsp;↓</th></tr>
+              </thead>
+              <tbody>
+                <tr class="muted-row"><td class="l">DynamicVLA (no velocity)</td><td>31.00</td><td>4.00</td><td><b>28.00</b></td><td>15.00</td><td>16.00</td><td>13.00</td><td>27.00</td><td>31.00</td><td>14.00</td><td>19.89</td><td>8.67</td></tr>
+                <tr><td class="l">DynamicVLA</td><td>35.00</td><td>6.00</td><td>13.00</td><td>26.00</td><td>28.00</td><td>12.00</td><td>32.00</td><td>54.00</td><td>27.00</td><td>25.89</td><td>8.77</td></tr>
+                <tr class="kra"><td class="l">KRA + DynamicVLA</td><td><b>41.00</b></td><td><b>15.00</b></td><td>19.00</td><td><b>29.00</b></td><td>28.00</td><td><b>14.00</b></td><td><b>41.00</b></td><td><b>62.00</b></td><td><b>28.00</b></td><td><b>30.78</b></td><td>8.95</td></tr>
+                <tr class="sep"><td class="l">SmolVLA</td><td>2.50</td><td>1.50</td><td>0.00</td><td>1.50</td><td>1.50</td><td>3.50</td><td>0.00</td><td>4.50</td><td>1.00</td><td>1.78</td><td>10.59</td></tr>
+                <tr class="kra"><td class="l">KRA + SmolVLA</td><td><b>3.00</b></td><td><b>8.50</b></td><td>0.00</td><td><b>4.50</b></td><td>1.50</td><td>3.50</td><td><b>3.50</b></td><td><b>6.00</b></td><td><b>1.50</b></td><td><b>3.56</b></td><td>10.56</td></tr>
+                <tr class="sep"><td class="l">VLASH</td><td>7.00</td><td>5.00</td><td>1.00</td><td>7.00</td><td>4.00</td><td>7.00</td><td>3.00</td><td>9.00</td><td>1.00</td><td>4.89</td><td>10.00</td></tr>
+                <tr class="kra"><td class="l">KRA + VLASH</td><td><b>9.00</b></td><td><b>12.00</b></td><td>1.00</td><td><b>9.00</b></td><td><b>8.00</b></td><td>7.00</td><td><b>7.00</b></td><td><b>10.00</b></td><td>1.00</td><td><b>7.11</b></td><td>9.82</td></tr>
+                <tr class="sep"><td class="l">&pi;<sub>0.5</sub></td><td>11.00</td><td>9.50</td><td>3.00</td><td>9.50</td><td>7.50</td><td>12.50</td><td>7.00</td><td>22.00</td><td>2.50</td><td>9.39</td><td>9.51</td></tr>
+                <tr class="kra"><td class="l">KRA + &pi;<sub>0.5</sub></td><td><b>15.00</b></td><td><b>30.00</b></td><td><b>21.50</b></td><td><b>24.00</b></td><td><b>15.00</b></td><td><b>19.00</b></td><td><b>8.50</b></td><td><b>28.00</b></td><td><b>10.50</b></td><td><b>19.06</b></td><td>9.57</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">CR closed-loop reactivity · DA dynamic adaptation · LS long-horizon sequencing · VU visual understanding · SR spatial reasoning · MP motion perception · VG visual changes · MG motion changes · DR disturbance robustness. Time: mean termination time (s).</p>
+        </details>
+      </article>
+
+      <!-- ---------- TRACKING ---------- -->
+      <article class="result" id="tracking">
+        <div class="result-head">
+          <h3>Tracking at faster, unseen speeds</h3>
+          <p class="meta">Isaac Sim · follow a point 10&nbsp;cm above a moving apple · coverage = time within 3&nbsp;cm</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="figure-card tight zoomable"><img src="static/images/tracking_task.webp" width="793" height="414" alt="Two frames of the hover-tracking task: the moving apple and the hover target above it." loading="lazy"></div>
+            <p class="card-note">Same velocity input, residual coordinates: coverage 48.7% → <b>53.4%</b>, RMSE 36.6 → <b>33.6&nbsp;mm</b>.</p>
+          </div>
+          <div class="card">
+            <h4>Coverage vs. target speed (%)</h4>
+            <div class="chart" id="chart-speed" role="img" aria-label="Coverage versus target speed multiplier. DynamicVLA 25.45, 21.43, 7.02; KRA plus DynamicVLA 56.46, 29.03, 10.89 at 1x, 1.5x and 2x."></div>
+          </div>
+        </div>
+        <details class="table-details">
+          <summary>Full table</summary>
+          <div class="table-scroll">
+            <table class="tbl">
+              <thead>
+                <tr><th rowspan="2" class="l">Model</th><th colspan="2">CR · reversals</th><th colspan="2">DA · 3-axis motion</th><th colspan="2">LS · 30 s following</th><th colspan="2">Mean</th></tr>
+                <tr><th>Cov.&nbsp;↑</th><th>RMSE&nbsp;↓</th><th>Cov.&nbsp;↑</th><th>RMSE&nbsp;↓</th><th>Cov.&nbsp;↑</th><th>RMSE&nbsp;↓</th><th>Cov.&nbsp;↑</th><th>RMSE&nbsp;↓</th></tr>
+              </thead>
+              <tbody>
+                <tr class="muted-row"><td class="l">DynamicVLA (no velocity)</td><td>10.94</td><td>66.25</td><td>10.40</td><td>68.10</td><td>8.84</td><td>68.16</td><td>10.06</td><td>67.50</td></tr>
+                <tr><td class="l">DynamicVLA</td><td><b>53.66</b></td><td>34.87</td><td>45.73</td><td>38.20</td><td>46.81</td><td>36.62</td><td>48.74</td><td>36.57</td></tr>
+                <tr class="muted-row"><td class="l">KRA + DynamicVLA (no velocity)</td><td>51.38</td><td>34.93</td><td>50.52</td><td>36.73</td><td>49.71</td><td>34.45</td><td>50.54</td><td>35.37</td></tr>
+                <tr class="kra"><td class="l">KRA + DynamicVLA</td><td>52.87</td><td><b>33.41</b></td><td><b>55.18</b></td><td><b>34.16</b></td><td><b>52.10</b></td><td><b>33.17</b></td><td><b>53.38</b></td><td><b>33.58</b></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">Coverage in %, RMSE in mm; 200 matched trials per condition and model.</p>
+        </details>
+      </article>
+
+      <!-- ---------- ABLATIONS ---------- -->
+      <article class="result" id="ablations">
+        <div class="result-head">
+          <h3>What matters</h3>
+          <p class="meta">DynamicVLA on low-clutter DOM · 1,800 trials per variant</p>
+        </div>
+        <div class="grid-2 align-start">
+          <div class="card">
+            <h4>Velocity innovation rescues a late reach</h4>
+            <div class="media-frame">
+              <video class="loop" muted loop playsinline preload="metadata" poster="static/images/ablation_vi_poster.jpg" aria-label="Same checkpoint and forecast: with VPD alone the robot misses the avocado; with velocity innovation it places it in the red box.">
+                <source src="static/videos/ablation_vi.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="chart mt" id="chart-ablation" role="img" aria-label="Component ablation: raw actions 25.89; residual training 30.17; plus VPD 30.56; plus VI 30.78."></div>
+            <p class="card-note">Residual training brings the significant gain; VPD and VI add smaller steps.</p>
+          </div>
+          <div class="card">
+            <h4>Works with tracked velocity, not just ground truth</h4>
+            <div class="media-frame">
+              <video class="loop" muted loop playsinline preload="metadata" poster="static/images/tracker_sim_poster.jpg" aria-label="Simulated rollout with EfficientTAM velocity estimates plotted against simulator ground truth.">
+                <source src="static/videos/tracker_sim.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="table-scroll mt">
+              <table class="tbl compact">
+                <thead><tr><th class="l">Velocity source (success, %)</th><th>DynamicVLA</th><th>KRA</th></tr></thead>
+                <tbody>
+                  <tr><td class="l">Simulator, exact</td><td>25.89</td><td><b>30.78</b></td></tr>
+                  <tr class="kra"><td class="l">EfficientTAM-Ti, RGB-D</td><td>26.11</td><td><b>31.00</b></td></tr>
+                  <tr><td class="l">Exact + noise &sigma;<sub>v</sub> = 0.05 m/s</td><td><b>25.00</b></td><td>24.61</td></tr>
+                  <tr><td class="l">Exact + noise &sigma;<sub>v</sub> = 0.10 m/s</td><td><b>24.39</b></td><td>23.78</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="card-note">Estimated velocity keeps the gain; heavy noise erases it.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- ---------- FAILURE ---------- -->
+      <article class="result failure" id="failure">
+        <div class="media-frame">
+          <video class="loop" muted loop playsinline preload="metadata" poster="static/images/failure_case_poster.jpg" aria-label="DynamicVLA places the lemon in the tray; KRA grasps it but misses during placement.">
+            <source src="static/videos/failure_case.mp4" type="video/mp4">
+          </video>
+        </div>
+        <div class="failure-text">
+          <p class="eyebrow">Limitation</p>
+          <h3>When KRA fails</h3>
+          <p>With slightly noisy velocity, KRA grasps the lemon but misses the tray while the baseline succeeds. Deciding when to switch motion compensation on is future work.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ========================= VIDEO ========================= -->
+  <section class="section" id="video">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow">Video</p>
+        <h2>The full story in four minutes</h2>
+      </header>
+      <div class="video-card">
+        <div class="media-frame">
+          <video id="main-video" controls preload="metadata" playsinline poster="static/images/video_poster.jpg">
+            <source src="static/videos/KRA_supplementary_video.mp4" type="video/mp4">
+            <a href="static/videos/KRA_supplementary_video.mp4">Download the video (MP4)</a>.
+          </video>
+        </div>
+        <div class="chapters" role="list" aria-label="Video chapters">
+          <button role="listitem" data-t="0"><span>0:00</span>Method</button>
+          <button role="listitem" data-t="70"><span>1:10</span>DOM benchmark</button>
+          <button role="listitem" data-t="122.2"><span>2:02</span>Ablations</button>
+          <button role="listitem" data-t="153.8"><span>2:34</span>Velocity tracker</button>
+          <button role="listitem" data-t="179.7"><span>3:00</span>Real robot</button>
+          <button role="listitem" data-t="217.7"><span>3:38</span>Failure case</button>
+        </div>
+      </div>
+
+      <div class="grid-3 docs">
+        <a class="doc" href="https://arxiv.org/abs/2611.41679" target="_blank" rel="noopener">
+          <span class="doc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>
+          <span class="doc-body"><b>Paper on arXiv</b><span>arXiv:2611.41679 · 18 pages</span></span>
+        </a>
+        <a class="doc" href="https://arxiv.org/html/2611.41679#A1" target="_blank" rel="noopener">
+          <span class="doc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+          <span class="doc-body"><b>Supplementary</b><span>Appendix A–I, on arXiv</span></span>
+        </a>
+        <a class="doc" href="static/videos/KRA_supplementary_video.mp4" download>
+          <span class="doc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9v6l5-3z" class="fill"/></svg></span>
+          <span class="doc-body"><b>Video</b><span>MP4 · 4:07 · 1080p · 18 MB</span></span>
+        </a>
+      </div>
+
+      <div class="cite">
+        <div class="cite-head">
+          <h4>Citation</h4>
+          <button type="button" class="copy-btn" data-copy="#bibtex">Copy</button>
+        </div>
+<pre id="bibtex">@misc{parameshwaran2026kra,
+  title         = {Adapting Vision-Language-Action Policies to Moving Objects with Kinematic Residuals},
+  author        = {Parameshwaran, Aditya and Li, Nianyi and Wang, Yue},
+  year          = {2026},
+  eprint        = {2611.41679},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2611.41679}
+}</pre>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>Aditya Parameshwaran, Nianyi Li, Yue Wang · Clemson University</p>
+    <p class="muted"><a href="#top">Back to top ↑</a></p>
+  </div>
+</footer>
+
+<dialog id="lightbox" aria-label="Enlarged figure">
+  <button class="lb-close" aria-label="Close">&times;</button>
+  <img alt="">
+</dialog>
+
+<div id="tooltip" class="tooltip" role="status" aria-live="polite" hidden></div>
+
+<script defer src="static/js/main.js?v=11"></script>
+</body>
+</html>
